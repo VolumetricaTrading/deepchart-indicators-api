@@ -38,13 +38,23 @@ Other coordinate types, set with `CoordinateXType` and `CoordinateYType`:
 | `Absolute` | bars and values (the default) |
 | `Relative` | a position in the chart area, from `0` to `1`: the annotation stays in place while the chart scrolls |
 | `Pixel` | pixels from the edge of the chart area |
-| `Session` | on the Profile chart, a position in the group of a session: see [The Profile chart](#the-profile-chart) |
+| `LastBar` | X only, on a `Text` and the texts of a `MultiTextStack`: bars counted from the last bar of the chart that draws it (`0` its centre, `0.5` its right side, `-1` the bar before) |
 
 ```csharp
 label.CoordinateXType = CoordinateTypeEnum.Relative;
 label.CoordinateYType = CoordinateTypeEnum.Relative;
 label.X = 0.02;
 label.Y = 0.95;
+```
+
+`LastBar` is for a label that belongs after the last bar, such as the tag of a level. Each chart counts on its own bars, so it is right also for an indicator calculated on the server on other bars, whose absolute `X` the chart of the user places by time (on the bar where the bar of the server starts). Like an absolute text, it is not drawn while the last bar is scrolled out of the view.
+
+```csharp
+tag.CoordinateXType = CoordinateTypeEnum.LastBar;
+tag.X = 0.5;                                // the right side of the last bar
+tag.TextAlign = TextAlignment.VLeftHCenter; // the text on its right
+tag.Margin = MarginEnum.X;
+tag.PixelMargin = 14;
 ```
 
 ## Groups
@@ -129,14 +139,15 @@ label.X3 = lineEnd;                               // nor to the right of here
 
 - A side left at `0` has no limit. When only one is given, it limits the side of `X` where it is.
 - Without `X2` and `X3`, `TextOnlyInside` on a `Text` means: only when it fits in the width of a bar.
+- Always, also without `TextOnlyInside`: a `Text` of an indicator whose box goes out of its chart area is not drawn: on the left or on the right (over the price axis, past the left edge), at the top or at the bottom (over the time axis, over the area above or below). A text is drawn whole or not at all. The texts of a `MultiTextStack` follow the same rule, but at the top and at the bottom they are first moved in (see below). The texts drawn by the user are not checked.
 
 ### Labels that do not overlap: MultiTextStack
 
 A `MultiTextStack` holds `Text` annotations, added with `AddToList`, each at its own `X` and `Y` as a normal text. When it draws them, the chart:
 
-1. leaves out the texts which do not fit between their `X2` and `X3` (`TextOnlyInside`);
+1. leaves out the texts which do not fit between their `X2` and `X3` (`TextOnlyInside`) and the ones which go out of the chart area on the left or on the right;
 2. piles up the texts at the same point (same `X`, `Y` and `TextAlign`) in the order of the list, as the lines of a `MultiTextLine`: the first stays at the point, the others go above it for texts above their point (`...HBottom`) and below it for the others;
-3. moves apart vertically the texts which overlap, as little as possible and in the order of their `Y`. A column is made of the texts whose boxes overlap horizontally;
+3. moves apart vertically the texts which overlap, as little as possible and in the order of their `Y`. A column is made of the texts whose boxes overlap horizontally. A column stays inside the height of the chart area: a text at the top or bottom border moves in, and when a column is taller than the area the texts which stay out at the bottom are not drawn;
 4. draws a vertical line of `LineWidth` pixels, in the color of the text, from a text that moved to its `Y` (`0`: no line). A text piled at step 2 has not moved.
 
 Because the texts that do not fit are left out first, they never push the others away.
@@ -164,36 +175,80 @@ A child leaves the stack with `stack.RemoveFromList(label)`: the others close up
 
 One stack can hold texts that belong to different objects, for example the labels of many sessions on the right edge of the chart (`AllignToRight`): when a session is drawn again, remove only its labels with `RemoveFromList`. Keep that stack in a group which is not emptied with the sessions, such as `IndVars.FrontAnnList`.
 
-## The Profile chart
+## Many shapes in one annotation
 
-On the Profile chart of Deepchart the X axis has no bars: every session is a column, and each indicator draws a session in its own group. Everything in this section is [desktop only](/hybrid/desktop-only).
+A profile with hundreds of rows, or a curve made of hundreds of segments, costs one annotation per piece. Two containers draw all the pieces as one annotation: the pieces are children added with `AddToList`, not added to a group.
 
-The chart lists only the indicators which allow it in `Register()`:
+### Rows of a profile: MultiRectangle
+
+A `MultiRectangle` holds `Rectangle` annotations, the rows of a profile, in order of price from the highest and touching each other. Where a price has no row, add a row as wide as zero, or the outline breaks there. The chart:
+
+1. fills each row with its `BackColor` from the base of the container (`X`) for the width of the row (`X2 - X` of the row; negative toward the left). The fills of two rows never overlap, also when they are not opaque;
+2. with a `BackGradient` of kind `GradientKind.Linear` on a row, fades it from its base to its end: `StartOpacity` at the base, `EndOpacity` at the end;
+3. draws one stepped line around the ends of the rows, with the `LineWidth` and `LineDashStyle` of the container and the `LineColor` of each row, and the line of the base in the `LineColor` of the container. A transparent `LineColor` draws no line;
+4. draws the `Text` of a row inside it, from the base.
 
 ```csharp
-return new IndicatorDescriptionBase
+var profile = VAn.CreateAnnotation(AnnotationType.MultiRectangle);
+profile.X = baseX;                                // base of the rows
+profile.X2 = baseX + maxWidth;
+profile.LineColor = Colors.Transparent;           // no line on the base
+profile.LineWidth = 2;
+VAn.AddAnnotation(group, profile);
+
+for (int i = 0; i < rows.Count; i++)              // from the highest price
 {
-    Name = "My Profile",
-    ProfileChartAllowed = true
-};
+    var row = VAn.CreateAnnotation(AnnotationType.Rectangle);
+    row.X = baseX;
+    row.X2 = baseX + maxWidth * rows[i].Volume / pocVolume;
+    row.Y = rows[i].Top;
+    row.Y2 = rows[i].Bottom;
+    row.BackColor = rowColor;
+    row.BackGradient = new GradientParameter { Kind = GradientKind.Linear, StartOpacity = 0.9f, EndOpacity = 0.6f };
+    row.LineColor = outlineColor;
+    profile.AddToList(row);
+}
 ```
 
-`VAn.IsProfileChart` tells the indicator which chart it is on. On the Profile chart it creates a group for each session it draws:
+A row can be changed in place, as any annotation; when the rows change in number, rebuild the list with `ClearList()` and `AddToList`.
+
+A row with `CoordinateXType = CoordinateTypeEnum.Pixel` is `X2 - X` **pixels** wide at every zoom, from the base toward `X2` of the container. It never goes past the end of the container, so give the container its full width. For example a thin strip along the base of the profile, in the colors of the rows:
 
 ```csharp
-// bar: the first bar of the session
-ISessionAnnGroup session = VAn.NewSessionAnnotationGroup(IndVars, bar.SessionIndex, bar.exchDt);
-session.AnnGroup = VAn.CreateAnnGroup();
-session.Width = 40;
-session.Visible = true;
-// then add the annotations to session.AnnGroup
+strip.CoordinateXType = CoordinateTypeEnum.Pixel;
+strip.X = 0;
+strip.X2 = 3;                                     // 3 pixels from the base
 ```
 
-- **Visible.** A new group is not visible, and a group which is not visible takes no space in its session. Set `Visible` when its `Width` is set.
-- **Order.** The groups of the indicator in a session are placed in the order of the time given to `NewSessionAnnotationGroup`, in exchange time. The X axis shows it in the local time of the chart.
-- **Inside the group.** With the default coordinates, X counts from the start of the group with the unit of the bars: `X = 1` is its first column, `X = Width + 1` its end.
-- **From another session.** An annotation is anchored to a group with `CoordinateXType = CoordinateTypeEnum.Session` and `X = session.Id | m`: column `m` of that group, the same as `X = 1 + m` inside it. As `X2`, the `Id` of the group of `X` with `m` 0 is the end of that group. Rectangles, lines, horizontal lines and texts support it.
-- **Under the mouse.** The bar index given to `OnContextMenu` is a position of the X axis: `VAn.GetSessionAnnotationGroupByXIndex(barIndex)` returns its group, or `null`, and the `ReferenceExchDateTime` of the group tells which of the profiles it is. `VAn.GetMainPointsCount()` is the number of positions of the axis.
+### Curves: MultiLine
+
+A `MultiLine` holds `Line` annotations, each from its `(X, Y)` to its `(X2, Y2)` with its own `LineColor`, `LineWidth` and `LineDashStyle`. The lines that follow each other in the list, touch (the end of one is the start of the next) and have the same color, width and style are drawn as one polyline, with round joins: a curve made of many segments has no gaps or spikes at its turns. Give a part of the curve another color and it becomes another polyline.
+
+- A line with `Visible = false` is not drawn: a pool of lines can stay in the list, with the ones not used hidden.
+- `X` and `X2` of the container are where its lines are: when that range is out of the view nothing is drawn. With `X2` not greater than `X` there is no check.
+- The lines are cut at the borders of the area, the right side included (with `UseAxisWithSpace` or `AllignToRight` on the container, after the empty space).
+- `IsExtended` of the lines is not used.
+- `AllignToLeft` / `AllignToRight` (with `AlwaysAttached`) on the container move the whole curve as the rows of a `MultiRectangle` with the same settings: its base `X + XOffset` goes to the left border of the view, to the right one, or to the last bar when it is beyond it, and every line moves by the same amount. Draw the lines at their place from `X + XOffset` (a curve over the rows of a profile: with the same `X`, `XOffset` and flags as the rows' container), with `X2 - X` the width of the curve from the base. Without these settings the lines stay where they are.
+
+```csharp
+var curve = VAn.CreateAnnotation(AnnotationType.MultiLine);
+curve.UseAxisWithSpace = true;
+VAn.AddAnnotation(group, curve);
+
+for (int i = 0; i + 1 < points.Count; i++)
+{
+    var segment = VAn.CreateAnnotation(AnnotationType.Line);
+    segment.X = points[i].X;
+    segment.Y = points[i].Y;
+    segment.X2 = points[i + 1].X;
+    segment.Y2 = points[i + 1].Y;
+    segment.LineColor = points[i].IsLow ? lowColor : curveColor;
+    segment.LineWidth = 2;
+    curve.AddToList(segment);
+}
+curve.X = points.Min(p => p.X);
+curve.X2 = points.Max(p => p.X);
+```
 
 ## Performance
 

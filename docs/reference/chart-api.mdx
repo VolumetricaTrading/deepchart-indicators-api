@@ -34,7 +34,7 @@ description: "VAn: data of the chart and creation of what the indicator draws."
 | `GetCorrectIndexByXAxis(x)` | bar index from a position on the X axis |
 | `GetSecondsToClose()` | seconds left before a time bar closes |
 | `BuildTicksBar(bar, filter = null)` | the trades of a bar rebuilt from its volume by price |
-| `GetBarVars()`, `GetVolumeVbp()`, `GetMinuteVbp(interval)` | secondary bars. **desktop** |
+| `GetBarVars()`, `GetVolumeVbp()`, `GetMinuteVbp(interval)` | secondary bars. `GetMinuteVbp` gives the bars of the chart when the chart is a minute chart whose interval divides `interval` (or a second chart); otherwise minute bars as long as the greatest common divisor of the intervals asked by the indicators of the chart, which can be shorter than `interval`: group them into your own periods. **desktop** |
 | `AddNewFilter(min, max, inputType, vbpType, interval, needVbp)` | asks in `OnInit` for the data of a filter of the volume, or for the bars of `GetVolumeVbp` and `GetMinuteVbp`. It returns the index of the filter in `VolTotList`. **desktop** |
 | `PullbackBar`, `PullbackSourceInfo`, `SetNeedPullbackBar()` | **desktop** |
 
@@ -53,10 +53,7 @@ description: "VAn: data of the chart and creation of what the indicator draws."
 | `VolMultiplier` | factor between the integer volumes and the real volume (cryptocurrencies) |
 | `IsReplayData` | the chart is a replay |
 | `PointWidth` | width of a bar on the X axis |
-| `IsProfileChart` | the indicator is on the Profile chart, see [The Profile chart](/concepts/annotations#the-profile-chart). Always `false` on the server |
-| `NewSessionAnnotationGroup(IndVars, sessionIndex, exchDt)` | a group of a session of the Profile chart. **desktop** |
-| `GetSessionAnnotationGroupByXIndex(x)` | the group of the Profile chart at a position of the X axis, `null` when there is none. **desktop** |
-| `GetMainPointsCount()` | positions of the X axis: the bars, or on the Profile chart the width of the visible groups. **desktop** |
+| `GetMainPointsCount()` | positions of the X axis: the bars. **desktop** |
 
 ## Prices
 

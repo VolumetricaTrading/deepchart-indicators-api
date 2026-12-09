@@ -27,6 +27,27 @@ public ChartSeriesDefinition Average { get; private set; }
 
 The name passed to the base constructor identifies the series: it must be unique in the indicator, and it is what the workspace saves the settings under.
 
+Every series needs its own attribute class. Two properties marked with the same class make the indicator fail when it is created, so it cannot be added to a chart. When several series share their defaults, put the defaults in an abstract class and derive one short class for each series:
+
+```csharp
+abstract class BandSeriesAttribute : ChartSeriesAttribute
+{
+    protected BandSeriesAttribute(string name) : base(name)
+    {
+        CurrentStyle = SeriesType.Line;
+        LineWidth = 1;
+        PrimaryColor = ColorRef.FromRgb(120, 120, 120);
+    }
+}
+class UpperBandSeriesAttribute : BandSeriesAttribute { public UpperBandSeriesAttribute() : base("Upper band") { } }
+class LowerBandSeriesAttribute : BandSeriesAttribute { public LowerBandSeriesAttribute() : base("Lower band") { } }
+
+[UpperBandSeries]
+public ChartSeriesDefinition UpperBand { get; private set; }
+[LowerBandSeries]
+public ChartSeriesDefinition LowerBand { get; private set; }
+```
+
 The property is filled when the indicator is created. Series are plotted in the order they are declared, so the last one is drawn over the others.
 
 ## Defaults and user settings

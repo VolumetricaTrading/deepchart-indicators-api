@@ -5,7 +5,7 @@ description: "The attributes and the data types an indicator uses."
 
 ## ChartSeriesAttribute
 
-Base of the attribute which declares a series. Derive one class per series and set the defaults in its constructor. See [Series](/concepts/series).
+Base of the attribute which declares a series. Derive one class per series and set the defaults in its constructor: two series cannot share a class, so series with the same defaults derive from a common abstract class. See [Series](/concepts/series).
 
 | Member | Meaning |
 |---|---|
@@ -72,6 +72,35 @@ A class has one constraint, for example one of these:
 | `calculationOnly` | with `type` and `value`. `true` (the default): any chart can show the indicator; the server calculates it on those bars, and each chart places them on its own bars by time. On the desktop it is calculated on the bars of the chart. `false`: only the charts with those bars |
 | `AllowVbpBasedOnMinute` | the volume by price may be built from the minute bars |
 | `MinBarsRequested` | bars of history the server asks for, when they are more than a chart has. Only for the packages of Deepchart: the publish refuses it for the others |
+| `BarMapping` | with `calculationOnly`: where a chart with other bars places what the indicator gives on a bar of the server. A `BarMappingEnum`, as a named argument. See below |
+
+### BarMapping
+
+With `calculationOnly` the server calculates on its own bars, and one of them can last many bars of the chart. By default everything the indicator gives on a bar goes where that bar **starts** on the chart. An indicator whose result exists only when its bar closes can ask for the bar where it **ends**, so that nothing is drawn on bars of the chart which came before the result.
+
+```csharp
+[IndicatorConstraint(ChartResolutionInfo.ParamTypeEnum.VolBars, 54, 54, "NQ",
+    BarMapping = BarMappingEnum.End | BarMappingEnum.SeriesSingleBar)]
+```
+
+| Value | Meaning |
+|---|---|
+| `Start` | the default: annotations and points where their bar of the server starts |
+| `AnnotationsAtEnd` | annotations and groups on the bar of the chart where their bar of the server ends |
+| `SeriesAtEnd` | the point of a bar of the server counts from the bar of the chart where it ends, until the next one ends. The last bar of the chart has the point of the bar in progress |
+| `SeriesSingleBar` | a point is on one bar of the chart only, not on all the ones its bar of the server lasts: the one where it starts, or with `SeriesAtEnd` the one where it ends. For signals (markers, texts) |
+| `End` | `AnnotationsAtEnd` and `SeriesAtEnd` |
+
+The values are flags and can be combined. Each bar of the server lasts 4 bars of the chart, and the bar 10 has a rectangle from its left side to its right side (`X = 10.5`, `X2 = 11.5`):
+
+```
+                100 101 102 103 104 105 106 107 108 109 110 111   <- bars of the chart
+bars of server  |------ 9 -----||----- 10 -----||----- 11 -----|
+Start                           ###############
+AnnotationsAtEnd                            ###
+```
+
+An `X2` is always on the last bar of the chart of its bar of the server. A fractional X keeps its distance from the middle of its bar: the side of a bar of the server (`.5`) is the side of its bar of the chart.
 
 ## ColorRef
 
@@ -140,7 +169,7 @@ One bar. See [Market data](/concepts/market-data).
 | Enum | Values |
 |---|---|
 | `SeriesType` | `Line`, `ContLine`, `Bars`, `StackedBars`, `Area`, `Range`, `Candlestick`, `OHLC`, `CandleBody`, `Text`, `Hidden`, markers (`Square`, `Cicle`, `Diamond`, `Cross`, `Triangle`, `TriangleUp`, `TriangleDown`, `TriangleLeft`, `TriangleRight`) |
-| `CoordinateTypeEnum` | `Absolute`, `Relative`, `Pixel`, `Session` |
+| `CoordinateTypeEnum` | `Absolute`, `Relative`, `Pixel`, `Session`, `LastBar` |
 | `DashStyle` | `Solid`, `Dash`, `Dot`, `DashDot`, `DashDotDot` |
 | `AxisLimitModeEnum` | `None`, `Fixed`, `Adjustment` |
 | `ColorReferenceEnum` | what a theme color means: `Up`, `Down`, `Bid`, `Ask`, `Neutral`, ... |

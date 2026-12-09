@@ -40,7 +40,7 @@ A series as the indicator sees it: its points. Style and colors are settings of 
 |---|---|
 | `AnnotationType` | the shape |
 | `X`, `Y`, `X2`, `Y2`, `X3`, `Y3` | coordinates. With absolute coordinates the bar `i` is at `X = i + 1`. On a text with `TextOnlyInside`, `X2` and `X3` are the space it must fit in |
-| `CoordinateXType`, `CoordinateYType` | `Absolute`, `Relative`, `Pixel`, `Session` |
+| `CoordinateXType`, `CoordinateYType` | `Absolute`, `Relative`, `Pixel`, `Session`, `LastBar`. On a row of a `MultiRectangle`, `CoordinateXType = Pixel` makes `X2 - X` the width of the row in pixels, from the base. On a `Text` and the texts of a `MultiTextStack`, `CoordinateXType = LastBar` counts the bars from the last bar of the chart (see [Coordinates](/concepts/annotations#coordinates)) |
 | `Width`, `Height` | size, for the shapes which have one |
 | `XOffset` | shift on X |
 | `Area` | chart area: `ChartAreaRef.Main` or the `ChartArea` of the indicator |
@@ -54,7 +54,7 @@ A series as the indicator sees it: its points. Style and colors are settings of 
 | Member | Meaning |
 |---|---|
 | `LineColor`, `LineWidth`, `LineDashStyle` | border or line. Width and style are a value or a parameter (`LineWidthRef`, `LineStyleRef`) |
-| `BackColor`, `BackGradient` | fill |
+| `BackColor`, `BackGradient` | fill. `BackGradient` fades it, with the `Kind` the shape uses: `GradientKind.Linear` on a `Rectangle` from `X` to `X2` (also when `X2` is lower) and on a row of a `MultiRectangle` from the base to the end of the row; `GradientKind.Radial` (the default) on a `Pie`, around the center (`Radius` and `Offset` in radii of the circle). Do not set it on the other shapes. To change it, set a new `GradientParameter`: changing the fields of the one set does nothing until `BackGradient` or `BackColor` is set again |
 | `LineColor2`, `LineWidth2`, `LineDashStyle2`, `BackColor2`, `BackGradient2` | second line and fill, for the shapes which have two |
 | `Margin`, `PixelMargin`, `MinPxForMargin` | space outside the shape, in pixels |
 | `PixelMarginXMult` | multiplier of `PixelMargin` and `MinPxForMargin` on the left and right sides only (1, the default: the same margin on every side). Rectangles side by side stay visibly apart |
@@ -77,7 +77,7 @@ A series as the indicator sees it: its points. Style and colors are settings of 
 |---|---|
 | `AddAnnParam(coeff, color, lineWidth, style)`, `ClearAnnParam()` | levels of a retracement or projection. Width and style are a value or a parameter |
 | `Ann1ToPlot`, `Ann2ToPlot`, `AnnParamToPlot`, `ShowPercent`, `ShowDifference` | what a multi part annotation shows |
-| `AddToList(annotation)`, `InsertToList(index, annotation)`, `ClearList()` | child annotations: the lines of a `MultiTextLine`, the labels of a `MultiTextStack` (see [Labels that do not overlap](/concepts/annotations#labels-that-do-not-overlap-multitextstack)) |
+| `AddToList(annotation)`, `InsertToList(index, annotation)`, `ClearList()` | child annotations: the lines of a `MultiTextLine`, the labels of a `MultiTextStack` (see [Labels that do not overlap](/concepts/annotations#labels-that-do-not-overlap-multitextstack)), the rows of a `MultiRectangle`, the segments of a `MultiLine` (see [Many shapes in one annotation](/concepts/annotations#many-shapes-in-one-annotation)) |
 | `RemoveFromList(annotation)` | removes one child, the others keep their order; `false` if it is not in the list. The child can be added again |
 | `ListCount`, `this[index]` | number of the child annotations, and the child of a position, in the order they were added. A child can be changed as any annotation |
 
@@ -95,20 +95,7 @@ A series as the indicator sees it: its points. Style and colors are settings of 
 | `MaxBarsViewed` | not drawn when more than this number of bars are visible |
 | `MaxCountShown` | `-1` (the default): no limit. Otherwise only the last item and the `MaxCountShown` before it are drawn. A value or a parameter (`PlotIntRef`) |
 | `Reverse` | the items are drawn from the last to the first |
-| `PlotOnlyIfSessionVisible` | on the Profile chart: drawn only while its session is visible |
 | `AnnPerBar`, `shiftIndex`, `OutBars` | for groups with a fixed number of annotations per bar: lets the chart find the visible ones without scanning the group |
-
-## ISessionAnnGroup
-
-The group of a session of the Profile chart, created by `VAn.NewSessionAnnotationGroup`. **desktop**. See [The Profile chart](/concepts/annotations#the-profile-chart).
-
-| Member | Meaning |
-|---|---|
-| `AnnGroup` | the annotations of the group: a group created with `VAn.CreateAnnGroup()` |
-| `Width` | width of the group, in units of the X of its annotations |
-| `Visible` | drawn or not. `false` for a new group, which takes no space while it is not visible |
-| `Id` | code of the group: `Id \| m` is the X of the column `m` in the `Session` coordinates |
-| `ReferenceExchDateTime` | the exchange time given when the group was created: it orders the groups of a session |
 
 ## IAxis
 

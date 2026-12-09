@@ -73,3 +73,13 @@ A common pattern, used by several examples, needs only two calls: in `OnOpen` ad
 ## Recalculation
 
 When the user changes a parameter, the chart calls `OnSet` and calculates the indicator again from `OnLoad`. Nothing you kept in fields is cleared for you: `OnLoad` must bring the indicator back to its initial state.
+
+## One call at a time
+
+The platform never calls two methods of the same indicator at the same time. This holds for every call: the ones of the life cycle above, `OnSaveProperty`, and on the desktop `OnBook`, `OnResizeAxis` and `OnContextMenu` too. A call starts only when the previous one has returned, even when the user zooms while new data arrives. The platform takes care of it, not the indicator.
+
+So the indicator does not protect its state:
+
+- no `lock`. The dll check refuses it anyway, see [Troubleshooting](/troubleshooting#the-indicator-is-not-in-the-list);
+- no copies of the state for different calls, for example one buffer filled in `OnEnd` and another one read in `OnResizeAxis`;
+- one state, in the fields of the indicator, read and written by any method.

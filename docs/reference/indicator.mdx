@@ -23,7 +23,6 @@ A static method the indicator must declare. Deepchart finds the indicators of a 
 | `DefaultPlacement` | where it is placed when it is added: `IndicatorPlacementEnum.Overlay` (the default, over the price), `SubWindow` (a new area below the last one), `VerticalArea`. An indicator for the vertical areas only sets `VerticalArea` here too |
 | `SupportSecondaryAxis` | it can use the secondary axis (`true` by default) |
 | `AxisYHiddenText` | the labels of its Y axis are not drawn |
-| `ProfileChartAllowed` | it can be added to the Profile chart, see [The Profile chart](/concepts/annotations#the-profile-chart) (`false` by default) |
 | `CategoryId` | category in the list. Only for the indicators of Deepchart: ignored for the others |
 
 These values do not depend on the parameters: the list reads them without creating the indicator. The symbols and the bars the indicator is made for are an attribute of its class, see [IndicatorConstraintAttribute](/reference/attributes-and-types#indicatorconstraintattribute).
@@ -57,7 +56,7 @@ These values do not depend on the parameters: the list reads them without creati
 | `OnResizeAxis(bool isFinal)` | the axes are being resized. **desktop** |
 | `OnContextMenu(ChartAreaRef? area, int? barIndex)` | the user right-clicks the chart: add the items of the indicator, see [Context menu](/reference/chart-api#context-menu). **desktop** |
 
-See [Life cycle](/concepts/lifecycle) for the order.
+See [Life cycle](/concepts/lifecycle) for the order. The platform never calls two of these methods at the same time: the indicator needs no `lock` and no copies of its state, see [One call at a time](/concepts/lifecycle#one-call-at-a-time).
 
 ## Set in OnSet
 
